@@ -1,0 +1,52 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django / Local DB
+*.sqlite3
+backend/db.sqlite3
+postgres_data/
+
+# Environments / Credentials
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Virtual environments
+venv/
+backend/venv/
+.venv/
+env/
+ENV/
+
+# Pytest / Cache
+.pytest_cache/
+.eslintcache
+.cache/
+
+# Node / Frontend Build
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+
+# Logs and databases
+*.log
+logfile
+postgres_data/server.log
+
+# IDEs and editors
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# Binaries / Executables
+MailHog.exe
+pw.txt
