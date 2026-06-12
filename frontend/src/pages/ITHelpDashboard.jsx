@@ -48,7 +48,15 @@ function SoftwareStatusModal({ request, onClose, onDone }) {
 
         {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.75rem',
+          marginBottom: '1.5rem',
+          maxHeight: '400px',
+          overflowY: 'auto',
+          paddingRight: '0.5rem',
+        }}>
           {request.software_requests?.map(sw => (
             <div key={sw.id} style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
