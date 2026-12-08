@@ -8,6 +8,9 @@ export const authAPI = {
   login: (email, password) => api.post('/auth/login/', { email, password }),
   logout: (refresh) => api.post('/auth/logout/', { refresh }),
   me: () => api.get('/auth/me/'),
+  sendOTP: (email) => api.post('/auth/otp/send/', { email }),
+  resetPassword: (email, otp, newPassword) =>
+    api.post('/auth/otp/reset-password/', { email, otp, new_password: newPassword }),
 }
 
 // ─── Users (IT Admin) ──────────────────────────────────────────────────────
@@ -15,11 +18,16 @@ export const usersAPI = {
   list: (params) => api.get('/users/', { params }),
   create: (data) => api.post('/users/', data),
   delete: (id) => api.delete(`/users/${id}/`),
+  update: (id, data) => api.patch(`/users/${id}/`, data),
+  exportExcel: (params) => api.get('/users/export/', { params, responseType: 'blob' }),
 }
 
 // ─── Software Catalog ──────────────────────────────────────────────────────
 export const catalogAPI = {
-  list: () => api.get('/software/catalog/'),
+  list: (params) => api.get('/software/catalog/', { params }),
+  create: (data) => api.post('/software/catalog/', data),
+  update: (id, data) => api.patch(`/software/catalog/${id}/`, data),
+  delete: (id) => api.delete(`/software/catalog/${id}/`),
 }
 
 // ─── Onboarding Requests ───────────────────────────────────────────────────
@@ -27,11 +35,13 @@ export const requestsAPI = {
   // End User
   submit: (data) => api.post('/requests/', data),
   myRequest: () => api.get('/requests/my-request/'),
+  myRequests: () => api.get('/requests/my-requests/'),
+  userSoftwareStatus: () => api.get('/requests/user-software-status/'),
   getById: (id) => api.get(`/requests/${id}/`),
 
   // HOD
   pendingApproval: () => api.get('/requests/pending-approval/'),
-  approve: (id, notes) => api.post(`/requests/${id}/approve/`, { notes }),
+  approve: (id, notes, rejected_software_ids) => api.post(`/requests/${id}/approve/`, { notes, rejected_software_ids }),
   reject: (id, notes) => api.post(`/requests/${id}/reject/`, { notes }),
   history: () => api.get('/requests/history/'),
 

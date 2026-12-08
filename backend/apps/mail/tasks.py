@@ -91,7 +91,7 @@ def send_hod_approval_request(self, request_id: int):
     body = f"""
 Dear {hod.name},
 
-{req.user.name} ({req.user.emp_id}) from {req.user.department} has submitted an onboarding 
+{req.user.name} ({req.user.emp_id}) from {req.user.department} ({req.user.plant}) has submitted an onboarding 
 software request and requires your approval.
 
 Requested Software:
@@ -154,7 +154,7 @@ Dear IT Help Team,
 The following onboarding request has been approved by the HOD and is ready for installation.
 
 Employee  : {req.user.name} ({req.user.emp_id})
-Department: {req.user.department}
+Department: {req.user.department} ({req.user.plant})
 Request ID: #{request_id}
 
 Software to Install:
@@ -226,3 +226,38 @@ IT Team
     except Exception as exc:
         logger.error('Completion email failed for request #%s: %s', request_id, exc)
         raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def send_otp_email(self, email: str, otp: str):
+    """
+    Send OTP for changing/resetting password.
+    """
+    subject = 'Your IT Onboarding Portal OTP'
+    body = f"""
+Dear User,
+
+You requested a password change/reset for your IT Onboarding Portal account.
+
+Your One-Time Password (OTP) is: {otp}
+
+This OTP is valid for 10 minutes.
+
+If you did not request this, please ignore this email.
+
+Regards,
+IT Team
+"""
+    try:
+        send_mail(
+            subject=subject,
+            message=body.strip(),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[email],
+            fail_silently=False,
+        )
+        logger.info('OTP email sent to %s.', email)
+    except Exception as exc:
+        logger.error('OTP email failed for %s: %s', email, exc)
+        raise self.retry(exc=exc)
+

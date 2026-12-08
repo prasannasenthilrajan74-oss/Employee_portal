@@ -9,13 +9,40 @@ import { formatDate, getStatusBadgeClass, getStatusLabel, getErrorMessage } from
 function ApproveRejectModal({ request, action, onClose, onDone }) {
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(false)
+  const [fetching, setFetching] = useState(false)
   const [error, setError] = useState('')
+  const [fullRequest, setFullRequest] = useState(null)
+  const [selectedSoftwareIds, setSelectedSoftwareIds] = useState([])
+
+  useEffect(() => {
+    if (action === 'approve') {
+      const fetchRequestDetails = async () => {
+        setFetching(true)
+        setError('')
+        try {
+          const res = await requestsAPI.getById(request.id)
+          setFullRequest(res.data)
+          if (res.data && res.data.software_requests) {
+            setSelectedSoftwareIds(res.data.software_requests.map(sw => sw.id))
+          }
+        } catch (e) {
+          setError(getErrorMessage(e))
+        } finally {
+          setFetching(false)
+        }
+      }
+      fetchRequestDetails()
+    }
+  }, [request.id, action])
 
   const submit = async () => {
     setLoading(true)
+    setError('')
     try {
       if (action === 'approve') {
-        await requestsAPI.approve(request.id, notes)
+        const allSoftwareIds = fullRequest?.software_requests?.map(sw => sw.id) || []
+        const rejectedSoftwareIds = allSoftwareIds.filter(id => !selectedSoftwareIds.includes(id))
+        await requestsAPI.approve(request.id, notes, rejectedSoftwareIds)
       } else {
         await requestsAPI.reject(request.id, notes)
       }
@@ -37,6 +64,52 @@ function ApproveRejectModal({ request, action, onClose, onDone }) {
           Request #{request.id} — <strong>{request.user_name}</strong> ({request.user_emp_id})
         </p>
         {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
+
+        {action === 'approve' && (
+          <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+            <label className="form-label" style={{ display: 'block', marginBottom: '0.75rem', fontWeight: 600 }}>
+              Requested Application Checklist (Uncheck to reject specific applications):
+            </label>
+            {fetching ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-text-muted)' }}>
+                <Loader2 size={16} className="spinner" /> Loading application items...
+              </div>
+            ) : fullRequest?.software_requests?.length > 0 ? (
+              <div className="flex flex-col gap-2" style={{ maxHeight: '200px', overflowY: 'auto', paddingRight: '4px' }}>
+                {fullRequest.software_requests.map(sw => {
+                  const isChecked = selectedSoftwareIds.includes(sw.id)
+                  return (
+                    <label
+                      key={sw.id}
+                      className={`checkbox-item ${isChecked ? 'selected' : ''}`}
+                      style={{ padding: 'var(--space-3)', display: 'flex', alignItems: 'center', cursor: 'pointer' }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedSoftwareIds(prev => [...prev, sw.id])
+                          } else {
+                            setSelectedSoftwareIds(prev => prev.filter(id => id !== sw.id))
+                          }
+                        }}
+                        style={{ marginRight: '8px' }}
+                      />
+                      <div className="checkbox-item-info">
+                        <strong>{sw.software_name}</strong>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{sw.category}</span>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+            ) : (
+              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>No applications requested.</p>
+            )}
+          </div>
+        )}
+
         <div className="form-group">
           <label className="form-label">Notes (optional)</label>
           <textarea
@@ -52,9 +125,9 @@ function ApproveRejectModal({ request, action, onClose, onDone }) {
           <button
             className={`btn ${action === 'approve' ? 'btn-success' : 'btn-danger'}`}
             onClick={submit}
-            disabled={loading}
+            disabled={loading || fetching}
           >
-            {loading ? <Loader2 size={16} /> : action === 'approve' ? <CheckCircle size={16} /> : <XCircle size={16} />}
+            {loading ? <Loader2 size={16} className="spinner" /> : action === 'approve' ? <CheckCircle size={16} /> : <XCircle size={16} />}
             {action === 'approve' ? 'Approve' : 'Reject'}
           </button>
         </div>
@@ -90,7 +163,7 @@ export default function HODDashboard() {
     <div className="page-container">
       <div className="page-header">
         <h1>HOD Dashboard</h1>
-        <p>Review and approve onboarding software requests from your team</p>
+        <p>Review and approve onboarding application requests from your team</p>
       </div>
 
       {/* Pending */}
@@ -117,7 +190,7 @@ export default function HODDashboard() {
                   <th>#</th>
                   <th>Employee</th>
                   <th>Department</th>
-                  <th>Software</th>
+                  <th>Applications</th>
                   <th>Submitted</th>
                   <th>Actions</th>
                 </tr>

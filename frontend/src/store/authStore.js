@@ -34,6 +34,7 @@ export const useAuthStore = create(
                 name: decoded.name,
                 email: decoded.email,
                 role: decoded.role,
+                plant: decoded.plant,
               }
             : null,
         })

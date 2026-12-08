@@ -1,5 +1,5 @@
 /**
- * Software Analytics page — BarChart + PieChart with Recharts.
+ * Application Analytics page — BarChart + PieChart with Recharts.
  */
 import { useState, useEffect } from 'react'
 import {
@@ -38,19 +38,19 @@ export default function SoftwareAnalyticsPage() {
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1>Software Analytics</h1>
-        <p>Insights into software adoption and onboarding pipeline</p>
+        <h1>Application Analytics</h1>
+        <p>Insights into application adoption and onboarding pipeline</p>
       </div>
 
       {/* Bar chart */}
       <div className="chart-section" style={{ marginBottom: '2rem' }}>
-        <p className="chart-title">📊 Software Usage — Active Assignments</p>
+        <p className="chart-title">📊 Application Usage — Active Assignments</p>
         <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
-          Number of users currently assigned each software
+          Number of users currently assigned each application
         </p>
         {usageData.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-            No software usage data yet. Complete some installations to see analytics.
+            No application usage data yet. Complete some installations to see analytics.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={340}>

@@ -15,6 +15,15 @@ class UserRole(models.TextChoices):
     END_USER = 'END_USER', 'End User'
 
 
+class PlantChoice(models.TextChoices):
+    HO = 'HO', 'HO'
+    P1 = 'P1', 'P1'
+    P2 = 'P2', 'P2'
+    P3 = 'P3', 'P3'
+    P4 = 'P4', 'P4'
+    P5 = 'P5', 'P5'
+
+
 class UserManager(BaseUserManager):
     """Custom manager that uses email as the unique identifier."""
 
@@ -50,6 +59,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=255)
     role = models.CharField(max_length=20, choices=UserRole.choices, default=UserRole.END_USER)
     department = models.CharField(max_length=100, blank=True, default='')
+    plant = models.CharField(
+        max_length=10,
+        choices=PlantChoice.choices,
+        default=PlantChoice.HO,
+        blank=True,
+    )
     hod = models.ForeignKey(
         'self',
         null=True,
@@ -83,3 +98,22 @@ class User(AbstractBaseUser, PermissionsMixin):
         """Mark user as inactive without removing from DB."""
         self.is_active = False
         self.save(update_fields=['is_active', 'updated_at'])
+
+
+class OTPToken(models.Model):
+    """
+    Store temporary OTP tokens sent via email for password resets/changes.
+    """
+    email = models.EmailField(db_index=True)
+    otp = models.CharField(max_length=6)
+    created_at = models.DateTimeField(default=timezone.now)
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'otp_tokens'
+        ordering = ['-created_at']
+
+    def is_valid(self):
+        from datetime import timedelta
+        return (timezone.now() - self.created_at) < timedelta(minutes=10) and not self.is_used
+

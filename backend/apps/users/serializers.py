@@ -25,6 +25,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['emp_id'] = user.emp_id
         token['name'] = user.name
         token['email'] = user.email
+        token['plant'] = user.plant
         return token
 
     def validate(self, attrs):
@@ -38,6 +39,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'email': user.email,
             'role': user.role,
             'department': user.department,
+            'plant': user.plant,
         }
         return data
 
@@ -45,21 +47,27 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 class UserListSerializer(serializers.ModelSerializer):
     """Read-only serializer for listing users (safe fields only)."""
     hod_name = serializers.CharField(source='hod.name', read_only=True, default=None)
+    applications = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'emp_id', 'email', 'name', 'role',
-            'department', 'hod_id', 'hod_name',
-            'is_active', 'created_at', 'updated_at',
+            'department', 'plant', 'hod_id', 'hod_name',
+            'is_active', 'created_at', 'updated_at', 'applications',
         ]
         read_only_fields = fields
+
+    def get_applications(self, obj):
+        if hasattr(obj, 'active_usages'):
+            return [usage.software.name for usage in obj.active_usages if usage.software]
+        return list(obj.software_usages.filter(unassigned_date__isnull=True).values_list('software__name', flat=True))
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
     """
     Used by IT Admin to create new user accounts.
-    Auto-generates emp_id and a random initial password.
+    Requires manual emp_id input and auto-generates a random initial password.
     Returns the plaintext password once so IT Admin can share credentials.
     """
     password = serializers.CharField(write_only=True, required=False)
@@ -69,18 +77,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'emp_id', 'email', 'name', 'role',
-            'department', 'hod', 'password', 'plaintext_password',
+            'department', 'plant', 'hod', 'password', 'plaintext_password',
         ]
         extra_kwargs = {
-            'emp_id': {'required': False},
+            'emp_id': {'required': True},
             'hod': {'required': False},
         }
-
-    def _generate_emp_id(self):
-        """Generate sequential employee ID like EMP0042."""
-        last = User.objects.order_by('-id').first()
-        next_num = (last.id + 1) if last else 1
-        return f'EMP{next_num:04d}'
 
     def _generate_password(self, length=12):
         alphabet = string.ascii_letters + string.digits + '!@#$%'
@@ -93,9 +95,6 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop('password', None) or self._generate_password()
-        if not validated_data.get('emp_id'):
-            validated_data['emp_id'] = self._generate_emp_id()
-
         user = User(**validated_data)
         user.set_password(password)
         user.save()
@@ -113,6 +112,28 @@ class UserProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'emp_id', 'email', 'name', 'role',
-            'department', 'hod_id', 'hod_name', 'is_active',
+            'department', 'plant', 'hod_id', 'hod_name', 'is_active',
         ]
         read_only_fields = fields
+
+
+class SendOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        if not User.objects.filter(email=value, is_active=True).exists():
+            raise serializers.ValidationError('No active user with this email address exists.')
+        return value
+
+
+class ResetPasswordWithOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp = serializers.CharField(max_length=6, min_length=6)
+    new_password = serializers.CharField(write_only=True)
+
+    def validate_new_password(self, value):
+        # We can pass a dummy user or validate password against the validators
+        # Let's perform validation using Django's validate_password
+        validate_password(value)
+        return value
+

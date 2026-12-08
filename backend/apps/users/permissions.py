@@ -64,3 +64,16 @@ class IsITAdminOrITHelp(BasePermission):
             and request.user.is_authenticated
             and request.user.role in (UserRole.IT_ADMIN, UserRole.IT_HELP)
         )
+
+
+class IsITAdminOrHOD(BasePermission):
+    """Allow IT_ADMIN or HOD."""
+    message = 'Only IT Admin or Head of Department can perform this action.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.role in (UserRole.IT_ADMIN, UserRole.HOD)
+        )
+

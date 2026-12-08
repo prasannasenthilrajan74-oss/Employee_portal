@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { Loader2, Mail, Lock, Zap } from 'lucide-react'
 import { loginSchema } from '@/utils/schemas'
 import { authAPI } from '@/api/endpoints'
@@ -105,6 +105,11 @@ export default function LoginPage() {
               'Sign In'
             )}
           </button>
+          <div style={{ textAlign: 'center', marginTop: '15px' }}>
+            <Link to="/change-password" style={{ fontSize: '0.85rem' }}>
+              Forgot or Change Password?
+            </Link>
+          </div>
         </form>
 
         <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: 'var(--color-text-subtle)' }}>

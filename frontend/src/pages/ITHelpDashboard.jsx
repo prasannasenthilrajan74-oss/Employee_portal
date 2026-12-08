@@ -6,7 +6,7 @@ import { Package, CheckCircle, Loader2 } from 'lucide-react'
 import { requestsAPI } from '@/api/endpoints'
 import { formatDate, getStatusBadgeClass, getStatusLabel, getErrorMessage } from '@/utils/helpers'
 
-function SoftwareStatusModal({ request, onClose, onDone }) {
+function ApplicationStatusModal({ request, onClose, onDone }) {
   const [statuses, setStatuses] = useState(
     Object.fromEntries(request.software_requests.map(s => [s.id, s.status]))
   )
@@ -135,7 +135,7 @@ export default function ITHelpDashboard() {
     <div className="page-container">
       <div className="page-header">
         <h1>IT Help Dashboard</h1>
-        <p>Pending software installation tasks</p>
+        <p>Pending application installation tasks</p>
       </div>
 
       <div className="card">
@@ -161,7 +161,7 @@ export default function ITHelpDashboard() {
                   <th>#</th>
                   <th>Employee</th>
                   <th>Department</th>
-                  <th>Software Items</th>
+                  <th>Application Items</th>
                   <th>HOD Approved</th>
                   <th>Submitted</th>
                   <th>Actions</th>
@@ -199,7 +199,7 @@ export default function ITHelpDashboard() {
       </div>
 
       {selected && (
-        <SoftwareStatusModal
+        <ApplicationStatusModal
           request={selected}
           onClose={() => setSelected(null)}
           onDone={() => { setSelected(null); load() }}

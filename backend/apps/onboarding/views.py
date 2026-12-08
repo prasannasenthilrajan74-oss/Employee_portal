@@ -6,8 +6,11 @@ Onboarding views covering all four roles:
 - IT Admin: dashboard stats, software usage chart, user management
 """
 import logging
+import csv
+import io
+from django.http import StreamingHttpResponse
 from django.utils import timezone
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Prefetch
 from django.contrib.auth import get_user_model
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -31,7 +34,7 @@ from apps.onboarding.serializers import (
     ApproveRejectSerializer,
     UpdateSoftwareStatusSerializer,
 )
-from apps.users.permissions import IsITAdmin, IsHOD, IsITHelp, IsEndUser
+from apps.users.permissions import IsITAdmin, IsHOD, IsITHelp, IsEndUser, IsITAdminOrHOD
 from apps.mail.tasks import (
     send_hod_approval_request,
     send_ithelp_task_list,
@@ -46,11 +49,41 @@ User = get_user_model()
 #  Software Catalog (End User: read-only)
 # ─────────────────────────────────────────────────────────────────────────────
 
-class SoftwareCatalogListView(generics.ListAPIView):
-    """GET /api/software/catalog — returns active software for checkbox form."""
+class SoftwareCatalogListView(generics.ListCreateAPIView):
+    """
+    GET  /api/software/catalog/ — List active software (all users, or all if HOD/IT Admin requests with ?all=true)
+    POST /api/software/catalog/ — Create software (HOD/IT Admin)
+    """
     serializer_class = SoftwareCatalogSerializer
-    permission_classes = [IsAuthenticated]
-    queryset = SoftwareCatalog.objects.filter(is_active=True).order_by('category', 'name')
+    pagination_class = None
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [IsAuthenticated()]
+        return [IsITAdminOrHOD()]
+
+    def get_queryset(self):
+        user = self.request.user
+        show_all = self.request.query_params.get('all', 'false').lower() == 'true'
+        if show_all and user.is_authenticated and user.role in ('IT_ADMIN', 'HOD'):
+            return SoftwareCatalog.objects.all().order_by('category', 'name')
+        return SoftwareCatalog.objects.filter(is_active=True).order_by('category', 'name')
+
+
+class SoftwareCatalogDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """
+    GET    /api/software/catalog/{id}/ — Retrieve details
+    PATCH  /api/software/catalog/{id}/ — Update software details
+    DELETE /api/software/catalog/{id}/ — Deactivate software (soft delete)
+    """
+    serializer_class = SoftwareCatalogSerializer
+    permission_classes = [IsITAdminOrHOD]
+    queryset = SoftwareCatalog.objects.all()
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save()
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -98,18 +131,66 @@ class SubmitOnboardingRequestView(APIView):
 
 
 class MyRequestView(generics.RetrieveAPIView):
-    """GET /api/requests/my-request — End User's own request."""
+    """GET /api/requests/my-request — End User's latest request."""
     permission_classes = [IsEndUser]
     serializer_class = OnboardingRequestDetailSerializer
 
     def get_object(self):
-        try:
-            return OnboardingRequest.objects.prefetch_related(
-                'software_requests', 'approvals__approver'
-            ).get(user=self.request.user)
-        except OnboardingRequest.DoesNotExist:
+        obj = OnboardingRequest.objects.prefetch_related(
+            'software_requests', 'approvals__approver'
+        ).filter(user=self.request.user).order_by('-created_at').first()
+        if not obj:
             from rest_framework.exceptions import NotFound
-            raise NotFound('No onboarding request found. Please submit your software form.')
+            raise NotFound('No onboarding request found.')
+        return obj
+
+
+class MyRequestsListView(generics.ListAPIView):
+    """GET /api/requests/my-requests — List of all onboarding requests for the End User."""
+    permission_classes = [IsEndUser]
+    serializer_class = OnboardingRequestListSerializer
+
+    def get_queryset(self):
+        return OnboardingRequest.objects.filter(user=self.request.user).order_by('-created_at')
+
+
+class UserSoftwareStatusView(APIView):
+    """GET /api/requests/user-software-status/ — Active and pending software details for the End User."""
+    permission_classes = [IsEndUser]
+
+    def get(self, request):
+        # 1. Active usages (installed)
+        active_usages = SoftwareUsage.objects.filter(
+            user=request.user,
+            unassigned_date__isnull=True
+        ).select_related('software')
+
+        installed_list = []
+        for usage in active_usages:
+            if usage.software:
+                installed_list.append({
+                    'id': usage.software.id,
+                    'name': usage.software.name,
+                    'category': usage.software.category
+                })
+
+        # 2. Pending requests (requested but not yet installed/completed/rejected)
+        pending_ids = SoftwareRequest.objects.filter(
+            request__user=request.user,
+            request__status__in=[
+                RequestStatus.CREATED,
+                RequestStatus.PENDING_HOD_APPROVAL,
+                RequestStatus.APPROVED,
+                RequestStatus.PENDING_INSTALL
+            ],
+            status=SoftwareRequestStatus.PENDING
+        ).values_list('software_id', flat=True)
+
+        return Response({
+            'installed': installed_list,
+            'pending': list(pending_ids)
+        })
+
 
 
 class RequestDetailView(generics.RetrieveAPIView):
@@ -172,6 +253,13 @@ class ApproveRequestView(APIView):
 
         serializer = ApproveRejectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        rejected_ids = serializer.validated_data.get('rejected_software_ids', [])
+        if rejected_ids:
+            SoftwareRequest.objects.filter(
+                request=req,
+                id__in=rejected_ids
+            ).update(status=SoftwareRequestStatus.REJECTED)
 
         req.status = RequestStatus.PENDING_INSTALL
         req.hod_approval_date = timezone.now()
@@ -378,11 +466,35 @@ class AdminUserListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsITAdmin]
 
     def get_queryset(self):
-        from apps.users.serializers import UserListSerializer
-        qs = User.objects.select_related('hod').order_by('-created_at')
-        is_active = self.request.query_params.get('is_active')
+        active_usages_prefetch = Prefetch(
+            'software_usages',
+            queryset=SoftwareUsage.objects.filter(unassigned_date__isnull=True).select_related('software'),
+            to_attr='active_usages'
+        )
+        qs = User.objects.select_related('hod').prefetch_related(active_usages_prefetch).order_by('-created_at')
+        
+        params = self.request.query_params
+        is_active = params.get('is_active')
+        search = params.get('search')
+        role = params.get('role')
+        plant = params.get('plant')
+        department = params.get('department')
+
         if is_active is not None:
             qs = qs.filter(is_active=is_active.lower() == 'true')
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search) |
+                Q(email__icontains=search) |
+                Q(emp_id__icontains=search)
+            )
+        if role and role != 'ALL':
+            qs = qs.filter(role=role)
+        if plant and plant != 'ALL':
+            qs = qs.filter(plant=plant)
+        if department and department != 'ALL':
+            qs = qs.filter(department=department)
+
         return qs
 
     def get_serializer_class(self):
@@ -396,7 +508,10 @@ class AdminUserListCreateView(generics.ListCreateAPIView):
 
 
 class AdminUserDetailView(APIView):
-    """DELETE /api/users/{id} — IT Admin soft-deletes a user."""
+    """
+    DELETE /api/users/{id} — IT Admin soft-deletes a user
+    PATCH  /api/users/{id} — IT Admin updates user active status
+    """
     permission_classes = [IsITAdmin]
 
     def delete(self, request, pk):
@@ -406,5 +521,91 @@ class AdminUserDetailView(APIView):
             return Response({'error': 'User not found.'}, status=404)
         if user == request.user:
             return Response({'error': 'Cannot delete yourself.'}, status=400)
-        user.soft_delete()
-        return Response({'message': f'User {user.emp_id} deactivated.'})
+        user.delete()
+        return Response({'message': f'User {user.emp_id} permanently deleted.'})
+
+    def patch(self, request, pk):
+        try:
+            user = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response({'error': 'User not found.'}, status=404)
+        if user == request.user:
+            return Response({'error': 'Cannot modify your own status.'}, status=400)
+        
+        is_active = request.data.get('is_active')
+        if is_active is not None:
+            user.is_active = bool(is_active)
+            user.save(update_fields=['is_active', 'updated_at'])
+            action = "activated" if user.is_active else "deactivated"
+            return Response({'message': f'User {user.emp_id} has been {action}.'})
+        return Response({'error': 'is_active field is required.'}, status=400)
+
+
+class UserExportCSVView(APIView):
+    """
+    GET /api/users/export/
+    Streams user database as CSV download, applying the same filters as the UI:
+    search, role, plant, department.
+    """
+    permission_classes = [IsITAdmin]
+
+    def get(self, request):
+        active_usages_prefetch = Prefetch(
+            'software_usages',
+            queryset=SoftwareUsage.objects.filter(unassigned_date__isnull=True).select_related('software'),
+            to_attr='active_usages'
+        )
+        qs = User.objects.select_related('hod').prefetch_related(active_usages_prefetch).order_by('-created_at')
+        
+        params = request.query_params
+        is_active = params.get('is_active')
+        search = params.get('search')
+        role = params.get('role')
+        plant = params.get('plant')
+        department = params.get('department')
+
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active.lower() == 'true')
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search) |
+                Q(email__icontains=search) |
+                Q(emp_id__icontains=search)
+            )
+        if role and role != 'ALL':
+            qs = qs.filter(role=role)
+        if plant and plant != 'ALL':
+            qs = qs.filter(plant=plant)
+        if department and department != 'ALL':
+            qs = qs.filter(department=department)
+
+        def row_generator():
+            header = ['Employee ID', 'Name', 'Email', 'Role', 'Department', 'Plant', 'Applications Used', 'Active Status', 'Created Date']
+            yield ','.join(header) + '\n'
+            for u in qs.iterator(chunk_size=500):
+                role_display = u.get_role_display() if hasattr(u, 'get_role_display') else u.role.replace('_', ' ')
+                
+                # Fetch applications assigned to user
+                apps_used = [usage.software.name for usage in u.active_usages if usage.software]
+                apps_display = '; '.join(apps_used)
+                
+                row = [
+                    u.emp_id,
+                    u.name,
+                    u.email,
+                    role_display,
+                    u.department or '—',
+                    u.plant or 'HO',
+                    apps_display or '—',
+                    'Active' if u.is_active else 'Inactive',
+                    u.created_at.strftime('%Y-%m-%d %H:%M:%S') if u.created_at else '',
+                ]
+                output = io.StringIO()
+                writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+                writer.writerow(row)
+                yield output.getvalue()
+
+        response = StreamingHttpResponse(row_generator(), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="users_registry.csv"'
+        return response
+

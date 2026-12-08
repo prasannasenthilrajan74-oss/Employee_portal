@@ -17,7 +17,6 @@ ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv(
 
 # ─── Applications ─────────────────────────────────────────────────────────────
 INSTALLED_APPS = [
-    'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -29,7 +28,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_filters',
-    'drf_spectacular',
+
     # Internal apps
     'apps.users',
     'apps.onboarding',
@@ -114,7 +113,7 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+
 }
 
 # ─── JWT ──────────────────────────────────────────────────────────────────────
@@ -202,10 +201,4 @@ LOGGING = {
     },
 }
 
-# ─── API Docs ─────────────────────────────────────────────────────────────────
-SPECTACULAR_SETTINGS = {
-    'TITLE': 'IT Onboarding Portal API',
-    'DESCRIPTION': 'API for employee IT onboarding workflow',
-    'VERSION': '1.0.0',
-    'SERVE_INCLUDE_SCHEMA': False,
-}
+

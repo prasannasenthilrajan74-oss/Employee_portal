@@ -14,6 +14,7 @@ const NAV_BY_ROLE = {
   IT_ADMIN: [
     { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/users', icon: Users, label: 'Users' },
+    { to: '/manage-software', icon: Package, label: 'Manage Application' },
     { to: '/audit-logs', icon: Shield, label: 'Audit Logs' },
     { to: '/software-analytics', icon: BarChart2, label: 'Analytics' },
   ],
@@ -69,7 +70,7 @@ export default function Sidebar() {
           <div className="user-avatar">{getInitials(user?.name)}</div>
           <div className="user-info">
             <p>{user?.name ?? 'Unknown'}</p>
-            <span>{user?.role?.replace('_', ' ')}</span>
+            <span>{user?.role?.replace('_', ' ')} {user?.plant ? `(${user.plant})` : ''}</span>
           </div>
         </div>
         <button className="nav-item" onClick={handleLogout} style={{ color: '#ef4444' }}>

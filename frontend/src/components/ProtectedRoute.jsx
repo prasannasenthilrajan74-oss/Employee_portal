@@ -12,9 +12,13 @@ export default function ProtectedRoute({ children, role }) {
     return <Navigate to="/login" replace />
   }
 
-  if (role && user?.role !== role) {
-    return <Navigate to="/dashboard" replace />
+  if (role) {
+    const roles = Array.isArray(role) ? role : [role]
+    if (!roles.includes(user?.role)) {
+      return <Navigate to="/dashboard" replace />
+    }
   }
 
   return children
 }
+

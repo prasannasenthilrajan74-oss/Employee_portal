@@ -10,6 +10,8 @@ from apps.users.views import (
     MeView,
     UserListCreateView,
     UserDetailView,
+    SendOTPView,
+    ResetPasswordWithOTPView,
 )
 
 urlpatterns = [
@@ -18,4 +20,9 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='auth-logout'),
     path('refresh/', TokenRefreshView.as_view(), name='auth-refresh'),
     path('me/', MeView.as_view(), name='auth-me'),
+
+    # Password Reset/Change via Mail OTP
+    path('otp/send/', SendOTPView.as_view(), name='auth-otp-send'),
+    path('otp/reset-password/', ResetPasswordWithOTPView.as_view(), name='auth-otp-reset-password'),
 ]
+

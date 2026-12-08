@@ -57,10 +57,10 @@ class OnboardingRequest(models.Model):
     Represents a single employee's onboarding request lifecycle.
     One request per user (enforced at serializer level).
     """
-    user = models.OneToOneField(
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='onboarding_request',
+        related_name='onboarding_requests',
     )
     status = models.CharField(
         max_length=30,

@@ -4,8 +4,11 @@ URL patterns for all onboarding and dashboard endpoints.
 from django.urls import path
 from apps.onboarding.views import (
     SoftwareCatalogListView,
+    SoftwareCatalogDetailView,
     SubmitOnboardingRequestView,
     MyRequestView,
+    MyRequestsListView,
+    UserSoftwareStatusView,
     RequestDetailView,
     PendingApprovalListView,
     HODRequestHistoryView,
@@ -19,15 +22,20 @@ from apps.onboarding.views import (
     RequestStatusChartView,
     AdminUserListCreateView,
     AdminUserDetailView,
+    UserExportCSVView,
 )
 
 urlpatterns = [
     # Software catalog
     path('software/catalog/', SoftwareCatalogListView.as_view(), name='software-catalog'),
+    path('software/catalog/<int:pk>/', SoftwareCatalogDetailView.as_view(), name='software-catalog-detail'),
+
 
     # End User
     path('requests/', SubmitOnboardingRequestView.as_view(), name='submit-request'),
     path('requests/my-request/', MyRequestView.as_view(), name='my-request'),
+    path('requests/my-requests/', MyRequestsListView.as_view(), name='my-requests-list'),
+    path('requests/user-software-status/', UserSoftwareStatusView.as_view(), name='user-software-status'),
 
     # HOD
     path('requests/pending-approval/', PendingApprovalListView.as_view(), name='pending-approval'),
@@ -53,6 +61,7 @@ urlpatterns = [
     path('dashboard/request-status/', RequestStatusChartView.as_view(), name='request-status-chart'),
 
     # IT Admin user management
+    path('users/export/', UserExportCSVView.as_view(), name='user-export'),
     path('users/', AdminUserListCreateView.as_view(), name='user-list-create'),
     path('users/<int:pk>/', AdminUserDetailView.as_view(), name='user-detail'),
 ]

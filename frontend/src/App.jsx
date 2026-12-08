@@ -14,6 +14,8 @@ import ITHelpDashboard from '@/pages/ITHelpDashboard'
 import UserDashboard from '@/pages/UserDashboard'
 import AuditLogsPage from '@/pages/AuditLogsPage'
 import SoftwareAnalyticsPage from '@/pages/SoftwareAnalyticsPage'
+import ChangePasswordPage from '@/pages/ChangePasswordPage'
+import ManageSoftwarePage from '@/pages/ManageSoftwarePage'
 
 /** Role → dashboard component mapping */
 const ROLE_DASHBOARD = {
@@ -51,6 +53,12 @@ export default function App() {
         path="/login"
         element={isAuthenticated() ? <Navigate to="/dashboard" replace /> : <LoginPage />}
       />
+
+      <Route
+        path="/change-password"
+        element={<ChangePasswordPage />}
+      />
+
 
       {/* Authenticated routes */}
       <Route
@@ -96,6 +104,18 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path="/manage-software"
+        element={
+          <ProtectedRoute role="IT_ADMIN">
+            <AuthLayout>
+              <ManageSoftwarePage />
+            </AuthLayout>
+          </ProtectedRoute>
+        }
+      />
+
 
       <Route
         path="/approvals"
